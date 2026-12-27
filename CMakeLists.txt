@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(DropLog VERSION 0.1.0 LANGUAGES CXX)
+project(DropLog VERSION 0.1.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -31,7 +31,8 @@ target_compile_definitions(droplog_ui PUBLIC DROPLOG_VERSION="${PROJECT_VERSION}
 
 qt_add_executable(DropLog WIN32 MACOSX_BUNDLE src/main.cpp)
 if(WIN32)
-    target_sources(DropLog PRIVATE assets/windows.rc)
+    configure_file(assets/windows.rc.in windows.rc @ONLY)
+    target_sources(DropLog PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/windows.rc)
     target_include_directories(DropLog PRIVATE assets)
 endif()
 target_link_libraries(DropLog PRIVATE droplog_ui)

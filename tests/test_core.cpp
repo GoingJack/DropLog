@@ -116,6 +116,13 @@ class CoreTests : public QObject
         QVERIFY(bytes.startsWith(QByteArray::fromHex("efbbbf")));
         QVERIFY(bytes.contains("\"' =SUM(2,3)\"\"\""));
         QVERIFY(bytes.contains("example-1"));
+        const auto iso = QRegularExpression("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.+Z-]+")
+                             .match(QString::fromUtf8(bytes))
+                             .captured();
+        const auto timestamp = QDateTime::fromString(iso, Qt::ISODateWithMs);
+        QVERIFY(timestamp.isValid());
+        QVERIFY(timestamp.timeSpec() != Qt::LocalTime);
+        QCOMPARE(timestamp.toMSecsSinceEpoch(), g.played.toMSecsSinceEpoch());
         QCOMPARE(bytes.count("\r\n"), 2);
     }
 };

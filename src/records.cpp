@@ -287,9 +287,12 @@ QByteArray csv(const Player &p, const QList<Match> &rows)
                  .toUtf8();
     for (const auto &m : rows) {
         const auto &s = m.self;
+        // Qt::LocalTime omits the UTC offset in ISODate, so pin it for this specific match.
+        const auto local = m.played.toLocalTime();
+        const auto timestamp = local.toOffsetFromUtc(local.offsetFromUtc()).toString(Qt::ISODateWithMs);
         const QStringList row = {cell(platformLabel(p.platform)),
                                  cell(s.name.isEmpty() ? p.name : s.name),
-                                 cell(m.played.toLocalTime().toString(Qt::ISODate)),
+                                 cell(timestamp),
                                  cell(m.mapLabel()),
                                  cell(m.typeLabel()),
                                  cell(m.modeLabel()),
