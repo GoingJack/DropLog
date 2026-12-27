@@ -21,7 +21,7 @@ inline QByteArray match(const QByteArray &id = "demo-1")
         {"type":"participant","id":"me","attributes":{"stats":{"name":"Alias","playerId":"account.sample",
            "assists":3,"kills":4,"DBNOs":2,"damageDealt":423.25,"headshotKills":1,"revives":2,
            "timeSurvived":1425.7,"longestKill":109.6}}},
-        {"type":"participant","id":"mate","attributes":{"stats":{"name":"Echo","playerId":"account.mate","kills":2}}}
+        {"type":"participant","id":"mate","attributes":{"shardId":"steam","stats":{"name":"Echo","playerId":"account.mate","kills":2}}}
       ]
     })json")
         .replace("ID_HERE", id);

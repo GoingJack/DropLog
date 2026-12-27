@@ -1,25 +1,31 @@
 #include "widgets.h"
 #include "art.h"
+#include <QFile>
+#include <QKeyEvent>
 
 #include <QApplication>
-#include <QClipboard>
-#include <QDesktopServices>
-#include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QListView>
 #include <QMouseEvent>
 #include <QPainterPath>
 #include <QStyleFactory>
 #include <QToolTip>
-#include <QUrl>
 #include <algorithm>
+
+static void loadStyles()
+{
+    Q_INIT_RESOURCE(interface);
+    QFile css(":/assets/interface.qss");
+    if (css.open(QIODevice::ReadOnly))
+        qApp->setStyleSheet(QString::fromUtf8(css.readAll()));
+}
 
 namespace dl
 {
 namespace
 {
-const QColor ink("#edf1f6"), soft("#a4b0c0"), muted("#8996a8"), gold("#ffc054"), panel("#191f28"),
-    edge("#2b3340"), mint("#6ed6b0");
+const QColor ink("#eff2ff"), soft("#b4c0d9"), muted("#96a5c1"), gold("#ffd177"), panel("#141925"),
+    edge("#353d50"), mint("#75debb"), accent("#a6b6ff"), selectedFill("#2a355a"), hoverFill("#262f43");
 
 void text(QPainter &p, const QRect &r, const QString &s, QColor c, int size, int weight = QFont::Normal,
           Qt::Alignment align = Qt::AlignLeft | Qt::AlignVCenter, bool numeric = false)
@@ -47,7 +53,12 @@ QFont uiFont(int pixels, int weight, bool numeric)
 {
     QFont font;
 #ifdef Q_OS_WIN
-    font.setFamily(numeric ? "Segoe UI" : "Microsoft YaHei UI");
+    if (numeric)
+        font.setFamilies({"Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei"});
+    else
+        font.setFamilies({"Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI"});
+    font.setHintingPreference(QFont::PreferNoHinting);
+    font.setStyleStrategy(QFont::PreferAntialias);
 #elif defined(Q_OS_MACOS)
     font.setFamily(numeric ? "Helvetica Neue" : "PingFang SC");
 #else
@@ -70,9 +81,10 @@ QLabel *label(const QString &value, int size, const QString &color, int weight)
 void styleApp()
 {
     QApplication::setStyle(QStyleFactory::create("Fusion"));
-    QApplication::setFont(uiFont(13));
+    QApplication::setFont(uiFont(14));
+    QApplication::setWindowIcon(QIcon(art::mark(256)));
     auto palette = qApp->palette();
-    palette.setColor(QPalette::Window, QColor("#10141b"));
+    palette.setColor(QPalette::Window, QColor("#1b202c"));
     palette.setColor(QPalette::WindowText, ink);
     palette.setColor(QPalette::Text, ink);
     palette.setColor(QPalette::PlaceholderText, muted);
@@ -80,74 +92,22 @@ void styleApp()
     palette.setColor(QPalette::AlternateBase, edge);
     palette.setColor(QPalette::Button, edge);
     palette.setColor(QPalette::ButtonText, ink);
-    palette.setColor(QPalette::Highlight, QColor("#654c25"));
+    palette.setColor(QPalette::Highlight, QColor("#405599"));
     palette.setColor(QPalette::HighlightedText, ink);
     palette.setColor(QPalette::Disabled, QPalette::Text, muted);
     palette.setColor(QPalette::Disabled, QPalette::ButtonText, muted);
     qApp->setPalette(palette);
-    qApp->setStyleSheet(R"(
-        QMainWindow, QDialog, QMessageBox {background:#10141b;}
-        QWidget#side {background:#151a22;border-right:1px solid #282f39;}
-        QWidget#toolbar {border-bottom:1px solid #262e39;background:#121720;}
-        QWidget#searchBox, QLineEdit#apiKey {
-            background:#1b212b; border:1px solid #343e4d;border-radius:8px;
-        }
-        QLineEdit#apiKey {padding:6px 10px;}
-        QLineEdit#nickname {border:0;background:transparent;color:#f3f6fa;padding:1px;}
-        QLineEdit#apiKey:focus {border:1px solid #ffc054;}
-        QPushButton {background:#1c232d;color:#dce3ee;border:1px solid #343e4c;
-                     border-radius:7px; padding:0 13px; min-height:32px;}
-        QPushButton:hover {background:#293341;color:white;border-color:#49596c;}
-        QPushButton:pressed {background:#323c48;}
-        QPushButton:disabled {color:#788495;background:#171c24;border-color:#272e39;}
-        QPushButton:focus {border:1px solid #cd9947;}
-        QPushButton#primary {background:#ffbf50;color:#21190c;border:1px solid #ffbf50;
-                             font-weight:600;padding:0 18px;}
-        QPushButton#primary:hover {background:#ffd17b;}
-        QPushButton#primary:pressed {background:#e4a338;}
-        QPushButton#primary:disabled {background:#80602d;border-color:#80602d;color:#21190c;}
-        QPushButton#flat, QPushButton#nav {border:1px solid transparent;background:transparent;color:#acb7c7;}
-        QPushButton#nav {padding:0 11px;text-align:left; min-height:37px;}
-        QPushButton#flat:hover, QPushButton#nav:hover {color:#fff;background:#232b36;}
-        QPushButton#flat:focus, QPushButton#nav:focus {border:1px solid #444f60;}
-        QPushButton#nav:checked {background:#2b2926;color:#ffc054;}
-        QPushButton#link {background:transparent;color:#ffbf50;border:0;text-align:left;padding:0;}
-        QPushButton#link:hover {color:#ffdb9e;}
-        QWidget#card {background:#191f28;border:1px solid #2c3440;border-radius:10px;}
-        QListWidget#profiles, QListWidget#squad {outline:none; border:none; background:transparent;}
-        QListWidget#squad::item {border-radius:6px;}
-        QListWidget#squad::item:hover {background:#202734;}
-        QListWidget#squad::item:selected {background:#463724;}
-        QPushButton#link:disabled {color:#8592a6;}
-        QTableView {outline:none;border:0;background:#191f28;selection-background-color:#33302a;}
-        QHeaderView, QHeaderView::section {background:#1e2530;color:#9ba8ba;border:0;}
-        QHeaderView::section:hover {color:#ffc054;background:#252e3a;}
-        QTableCornerButton::section {background:#1e2530;border:none;}
-        QComboBox {border:none;background:transparent;padding:0;}
-        QComboBox QAbstractItemView, QMenu {background:#202834;color:#edf1f6;
-            border:1px solid #394350;outline:none;selection-background-color:#364150;padding:4px;}
-        QComboBox QAbstractItemView::item, QMenu::item {min-height:26px;padding:5px 10px;}
-        QMenu::item:selected {background:#364150;}
-        QComboBox::drop-down {border:0;width:22px;}
-        QScrollArea {border:0;background:transparent;}
-        QScrollBar:vertical {background:#171d26;width:7px;border:0;margin:0;}
-        QScrollBar::handle:vertical {background:#424e5d;border-radius:3px;min-height:28px;}
-        QScrollBar::handle:vertical:hover {background:#6a7a8c;}
-        QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0;}
-        QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical {background:transparent;}
-        QToolTip {background:#28313f;color:#f2f5f9;border:1px solid #49566a;padding:5px;}
-        QProgressBar {background:#28303d;border:none;border-radius:2px;}
-        QProgressBar::chunk {background:#ffbe50;border-radius:2px;}
-        QCheckBox {spacing:8px;color:#c6d0dd;}
-        QFrame#rule {background:#2a3340;border:none;}
-    )");
+    loadStyles();
 }
 
 Picker::Picker(const QString &name, int width)
 {
     setObjectName(name);
     setAccessibleName(name);
-    setView(new QListView);
+    auto *options = new QListView;
+    options->setMinimumWidth(qMax(width, 124));
+    options->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    setView(options);
     setFixedSize(width, 34);
     setCursor(Qt::PointingHandCursor);
     setFocusPolicy(Qt::StrongFocus);
@@ -165,15 +125,24 @@ void Picker::paintEvent(QPaintEvent *)
     p.setRenderHint(QPainter::Antialiasing);
     const bool filter = objectName() != "platform";
     const bool selected = filter && currentIndex() > 0;
-    if (filter)
-        panelBox(p, rect(), selected ? QColor("#302b24") : panel,
-                 (hasFocus() || selected) ? gold : (underMouse() ? muted : edge), 7);
-    text(p, rect().adjusted(11, 0, -23, 0), currentText(),
+    if (filter || underMouse() || hasFocus())
+        panelBox(p, rect(),
+                 selected       ? QColor("#304171")
+                 : underMouse() ? QColor("#292f40")
+                                : QColor("#111520"),
+                 hasFocus()     ? accent
+                 : selected     ? QColor("#6379cf")
+                 : underMouse() ? QColor("#55647e")
+                 : filter       ? edge
+                                : QColor(Qt::transparent),
+                 7);
+    text(p, rect().adjusted(9, 0, -21, 0), currentText(),
          !isEnabled() ? muted
-         : selected   ? gold
+         : selected   ? QColor("#e6ecff")
                       : ink,
          13);
-    art::icon(art::Symbol::ArrowDown, selected ? gold : soft, 15).paint(&p, width() - 22, 10, 15, 15);
+    art::icon(art::Symbol::ArrowDown, selected ? accent : soft, 15)
+        .paint(&p, width() - 21, (height() - 15) / 2, 15, 15);
 }
 
 void ProfileDelegate::paint(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &i) const
@@ -183,36 +152,119 @@ void ProfileDelegate::paint(QPainter *p, const QStyleOptionViewItem &o, const QM
     const QRect r = o.rect.adjusted(0, 2, 0, -2);
     const bool active = o.state.testFlag(QStyle::State_Selected);
     if (active || o.state.testFlag(QStyle::State_MouseOver))
-        panelBox(*p, r, active ? QColor("#312b23") : QColor("#202734"), active ? QColor("#57442b") : edge,
-                 8);
+        panelBox(*p, r, active ? selectedFill : hoverFill,
+                 active ? QColor("#6478c9") : QColor(Qt::transparent), 8);
     const auto nick = i.data().toString();
     const bool pinned = i.data(Qt::UserRole + 1).toBool();
     const QRect avatar(r.left() + 10, r.center().y() - 16, 33, 33);
-    panelBox(*p, avatar, active ? QColor("#5e4624") : QColor("#2c3847"), Qt::transparent, 16);
-    text(*p, avatar, nick.left(1).toUpper(), active ? gold : ink, 16, QFont::DemiBold, Qt::AlignCenter,
-         true);
-    text(*p, r.adjusted(52, 7, -(pinned ? 25 : 7), -25), nick, active ? gold : ink, 14, QFont::DemiBold);
-    text(*p, r.adjusted(52, 29, -6, -7), i.data(Qt::UserRole).toString(), soft, 11);
+    panelBox(*p, avatar, active ? QColor("#4c60c9") : QColor("#333d55"), Qt::transparent, 16);
+    text(*p, avatar, nick.left(1).toUpper(), ink, 16, QFont::DemiBold, Qt::AlignCenter, true);
+    text(*p, r.adjusted(52, 7, -(pinned ? 25 : 7), -25), nick, ink, 14, QFont::DemiBold);
+    text(*p, r.adjusted(52, 29, -6, -7), i.data(Qt::UserRole).toString(), soft, 12);
     if (pinned)
         art::icon(art::Symbol::Favorite, gold, 14).paint(p, r.right() - 20, r.top() + 10, 14, 14);
     p->restore();
 }
+
+namespace
+{
+QRect filterBadge(const QRect &row, const QModelIndex &index)
+{
+    const int digits = index.data(Qt::UserRole).toString().size();
+    const int width = 44 + 7 * digits;
+    return {row.right() - width - 5, row.center().y() - 12, width, 25};
+}
+} // namespace
 
 void SquadDelegate::paint(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &i) const
 {
     p->save();
     p->setRenderHint(QPainter::Antialiasing);
     const bool active = o.state.testFlag(QStyle::State_Selected);
-    const auto rect = o.rect.adjusted(0, 1, 0, -1);
-    if (active || o.state.testFlag(QStyle::State_MouseOver))
-        panelBox(*p, rect, active ? QColor("#392f22") : QColor("#202734"), Qt::transparent, 6);
-    const auto count = QString("%1 场").arg(i.data(Qt::UserRole).toInt());
-    const int width = QFontMetrics(uiFont(11)).horizontalAdvance(count) + 12;
-    text(*p, rect.adjusted(10, 0, -width - 6, 0), i.data().toString(), active ? gold : ink, 13,
-         QFont::Medium, Qt::AlignLeft | Qt::AlignVCenter, true);
-    text(*p, rect.adjusted(0, 0, -9, 0), count, active ? gold : muted, 11, QFont::Normal,
-         Qt::AlignRight | Qt::AlignVCenter);
+    const bool hot = o.state.testFlag(QStyle::State_MouseOver);
+    const bool link = i.data(Qt::UserRole + 1).toBool();
+    const auto row = o.rect.adjusted(0, 1, 0, -1);
+    if (active || hot)
+        panelBox(*p, row, active ? selectedFill : hoverFill,
+                 active ? QColor("#5367b3") : QColor(Qt::transparent), 7);
+    const auto badge = filterBadge(row, i);
+    panelBox(*p, badge,
+             active ? QColor("#495eaa")
+             : hot  ? QColor("#3c4969")
+                    : QColor("#252d3d"),
+             Qt::transparent, 6);
+    art::icon(art::Symbol::Filter, active ? ink : soft, 13)
+        .paint(p, badge.left() + 6, badge.center().y() - 6, 13, 13);
+    text(*p, badge.adjusted(19, 0, -3, 0), i.data(Qt::UserRole).toString() + " 场", active ? ink : soft,
+         11, QFont::Normal, Qt::AlignCenter);
+    const int gutter = link ? 17 : 3;
+    auto field = row.adjusted(9, 0, 0, 0);
+    field.setRight(badge.left() - gutter - 4);
+    text(*p, field, i.data().toString(),
+         !link ? muted
+         : hot ? accent
+               : ink,
+         14, QFont::Medium, Qt::AlignLeft | Qt::AlignVCenter, true);
+    if (link) {
+        const int right =
+            qMin(field.right(), field.left() + p->fontMetrics().horizontalAdvance(i.data().toString()));
+        art::icon(art::Symbol::Jump, hot ? accent : QColor("#8598c5"), 14)
+            .paint(p, right + 3, row.center().y() - 6, 14, 14);
+    }
     p->restore();
+}
+
+SquadList::SquadList()
+{
+    setObjectName("squad");
+    setItemDelegate(new SquadDelegate(this));
+    setMouseTracking(true);
+    setAccessibleName("同队玩家，点击昵称查看战绩，点击场次筛选");
+    setCursor(Qt::PointingHandCursor);
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    setFocusPolicy(Qt::TabFocus);
+    setEditTriggers(QAbstractItemView::NoEditTriggers);
+}
+
+bool SquadList::onName(const QModelIndex &index, QPoint pos) const
+{
+    return index.isValid() && index.data(Qt::UserRole + 1).toBool() &&
+           pos.x() < filterBadge(visualRect(index), index).left() - 2;
+}
+
+void SquadList::mousePressEvent(QMouseEvent *e)
+{
+    m_pressed = QPersistentModelIndex();
+    const auto index = indexAt(e->pos());
+    if (e->button() == Qt::LeftButton && onName(index, e->pos())) {
+        m_pressed = index;
+        return;
+    }
+    QListWidget::mousePressEvent(e);
+}
+
+void SquadList::mouseReleaseEvent(QMouseEvent *e)
+{
+    if (m_pressed.isValid() && e->button() == Qt::LeftButton) {
+        const auto index = indexAt(e->pos());
+        const bool activate = index == m_pressed && onName(index, e->pos());
+        m_pressed = QPersistentModelIndex();
+        if (activate)
+            emit nameClicked(index.row());
+        return;
+    }
+    QListWidget::mouseReleaseEvent(e);
+}
+
+void SquadList::keyPressEvent(QKeyEvent *e)
+{
+    if ((e->key() == Qt::Key_Enter || e->key() == Qt::Key_Return) &&
+        currentIndex().data(Qt::UserRole + 1).toBool()) {
+        emit nameClicked(currentRow());
+        return;
+    }
+    QListWidget::keyPressEvent(e);
 }
 
 QVariant HistoryModel::data(const QModelIndex &i, int role) const
@@ -315,6 +367,67 @@ void HistoryModel::sort(int column, Qt::SortOrder order)
     emit layoutChanged({}, QAbstractItemModel::VerticalSortHint);
 }
 
+HistoryView::HistoryView()
+{
+    setMouseTracking(true);
+    viewport()->setAttribute(Qt::WA_Hover);
+    setItemDelegate(new MatchDelegate(this));
+}
+
+void HistoryView::refreshHover()
+{
+    const int next = viewport()->rect().contains(m_pointer) ? rowAt(m_pointer.y()) : -1;
+    if (m_hover == next)
+        return;
+    const auto damage = [this](int row) {
+        if (row >= 0 && model() && row < model()->rowCount())
+            viewport()->update(0, rowViewportPosition(row), viewport()->width(), rowHeight(row));
+    };
+    damage(m_hover);
+    m_hover = next;
+    damage(m_hover);
+}
+
+bool HistoryView::viewportEvent(QEvent *event)
+{
+    switch (event->type()) {
+    case QEvent::MouseMove:
+        m_pointer = static_cast<QMouseEvent *>(event)->pos();
+        break;
+    case QEvent::HoverMove:
+    case QEvent::HoverEnter:
+        m_pointer = static_cast<QHoverEvent *>(event)->position().toPoint();
+        break;
+    case QEvent::Leave:
+    case QEvent::HoverLeave:
+    case QEvent::Hide:
+        m_pointer = {-1, -1};
+        break;
+    default:
+        return QTableView::viewportEvent(event);
+    }
+    refreshHover();
+    return QTableView::viewportEvent(event);
+}
+
+void HistoryView::scrollContentsBy(int dx, int dy)
+{
+    QTableView::scrollContentsBy(dx, dy);
+    refreshHover();
+}
+
+void HistoryView::resizeEvent(QResizeEvent *event)
+{
+    QTableView::resizeEvent(event);
+    refreshHover();
+}
+
+void HistoryView::reset()
+{
+    QTableView::reset();
+    refreshHover();
+}
+
 void MatchDelegate::paint(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &i) const
 {
     const auto *model = static_cast<const HistoryModel *>(i.model());
@@ -323,41 +436,53 @@ void MatchDelegate::paint(QPainter *p, const QStyleOptionViewItem &o, const QMod
     const bool active = o.state.testFlag(QStyle::State_Selected);
     p->save();
     p->setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
-    p->fillRect(r, active                                      ? QColor("#302b24")
-                   : o.state.testFlag(QStyle::State_MouseOver) ? QColor("#222c39")
-                                                               : panel);
-    p->fillRect(r.x(), r.bottom(), r.width(), 1, edge);
+    const bool hovered = i.row() == m_view->hoveredRow();
+    const QRect row(3, r.y() + 2, m_view->viewport()->width() - 6, r.height() - 4);
+    // Paint the same rounded shape through every column's clip. The pointer belongs
+    // to the viewport, so moving horizontally never changes an individual cell.
+    p->setClipRect(r, Qt::IntersectClip);
+    p->fillRect(r, panel);
+    if (active || hovered) {
+        const QColor background = active ? (hovered ? QColor("#354471") : selectedFill) : hoverFill;
+        panelBox(*p, row, background, active ? QColor("#596fb6") : QColor(Qt::transparent), 8);
+        if (active && i.column() == HistoryModel::Date) {
+            p->setPen(Qt::NoPen);
+            p->setBrush(QColor("#9babff"));
+            p->drawRoundedRect(QRect(row.left(), row.center().y() - 13, 4, 27), 2, 2);
+        }
+    } else {
+        p->fillRect(r.intersected(QRect(14, r.bottom(), row.width() - 22, 1)), QColor("#232b3b"));
+    }
     const auto value = i.data().toString();
     switch (i.column()) {
     case HistoryModel::Date:
-        if (active)
-            p->fillRect(r.x(), r.y(), 3, r.height() - 1, gold);
-        text(*p, r.adjusted(3, 0, 0, -18), value.left(5), ink, 13, QFont::Medium, Qt::AlignCenter, true);
-        text(*p, r.adjusted(3, 18, 0, 0), value.right(5), muted, 12, QFont::Normal, Qt::AlignCenter,
-             true);
+        text(*p, r.adjusted(3, 0, 0, -18), value.left(5), ink, 14, QFont::Medium, Qt::AlignCenter, true);
+        text(*p, r.adjusted(3, 18, 0, 0), value.right(5), active ? soft : muted, 12, QFont::Normal,
+             Qt::AlignCenter, true);
         break;
     case HistoryModel::Map: {
-        const int w = qBound(32, r.width() - 66, 57);
-        art::landscape(*p, {r.x() + 3, r.center().y() - 15, w, 32}, m.map, 5);
-        text(*p, r.adjusted(w + 11, 0, -1, 0), value, ink, 13, QFont::Medium);
+        const int w = qBound(38, r.width() - 61, 68);
+        art::landscape(*p, {r.x() + 3, r.center().y() - 17, w, 36}, m.map, 6);
+        text(*p, r.adjusted(w + 12, 0, -1, 0), value, ink, 14, QFont::Medium);
         break;
     }
     case HistoryModel::Mode:
-        text(*p, r.adjusted(0, 0, 0, -18), value, ink, 12, QFont::Normal, Qt::AlignCenter);
-        text(*p, r.adjusted(0, 18, 0, 0), m.typeLabel(), muted, 11, QFont::Normal, Qt::AlignCenter);
+        text(*p, r.adjusted(0, 0, 0, -18), value, ink, 13, QFont::Normal, Qt::AlignCenter);
+        text(*p, r.adjusted(0, 18, 0, 0), m.typeLabel(), active ? soft : muted, 12, QFont::Normal,
+             Qt::AlignCenter);
         break;
     case HistoryModel::Position: {
         bool win = m.rank == 1, top = m.rank > 0 && m.rank <= 10;
         auto box = QRect(0, 0, 46, 26);
         box.moveCenter(r.center());
         if (top)
-            panelBox(*p, box, win ? QColor("#513e22") : QColor("#1d3b37"), Qt::transparent, 6);
+            panelBox(*p, box, win ? QColor("#554124") : QColor("#1b3c3c"), Qt::transparent, 6);
         text(*p, box, value, win ? gold : top ? mint : soft, 15, QFont::DemiBold, Qt::AlignCenter, true);
         break;
     }
     default:
         text(*p, r.adjusted(3, 0, -3, 0), value, i.column() == HistoryModel::Survival ? soft : ink,
-             i.column() == HistoryModel::Kills ? 16 : 14,
+             i.column() == HistoryModel::Kills ? 17 : 15,
              i.column() == HistoryModel::Kills ? QFont::Bold : QFont::Medium, Qt::AlignCenter, true);
     }
     p->restore();
@@ -365,7 +490,7 @@ void MatchDelegate::paint(QPainter *p, const QStyleOptionViewItem &o, const QMod
 
 Metrics::Metrics(QWidget *parent) : QWidget(parent)
 {
-    setFixedHeight(116);
+    setFixedHeight(110);
     setMouseTracking(true);
     setAccessibleName("当前筛选统计与近期击杀趋势");
 }
@@ -373,7 +498,14 @@ Metrics::Metrics(QWidget *parent) : QWidget(parent)
 void Metrics::setMatches(const QList<Match> &rows)
 {
     m_stats = summarize(rows);
-    m_recent = rows.mid(0, 20);
+    // The compact statistics dialog may receive the table's user-defined sort order.
+    const auto newer = [](const Match &a, const Match &b) { return a.played > b.played; };
+    if (std::is_sorted(rows.cbegin(), rows.cend(), newer))
+        m_recent = rows.mid(0, 20);
+    else {
+        m_recent.resize(qMin(20, int(rows.size())));
+        std::partial_sort_copy(rows.cbegin(), rows.cend(), m_recent.begin(), m_recent.end(), newer);
+    }
     std::reverse(m_recent.begin(), m_recent.end());
     m_hover = -1;
     m_bars.clear();
@@ -400,21 +532,23 @@ void Metrics::paintEvent(QPaintEvent *)
     const QStringList notes{QString("%1 个比赛日").arg(s.playDays), QString("获胜 %1 场").arg(s.wins),
                             QString("前十 %1 场").arg(s.top10), QString("共 %1 击杀").arg(s.kills),
                             QString("最高 %1").arg(s.peakDamage, 0, 'f', 1)};
-    const int chartWidth = qBound(175, width() * 28 / 100, 385);
+    const int chartWidth = qBound(150, width() * 28 / 100, 385);
     const int step = (width() - chartWidth) / 5;
     const int pad = qBound(12, step / 7, 25);
     for (int i = 0; i < 5; ++i) {
         const int left = i * step + pad;
-        text(p, {left, 12, step - pad, 22}, names[i], soft, 13);
-        text(p, {left, 32, step - pad - 2, 44}, s.played ? values[i] : "—", i == 1 ? gold : ink,
-             step >= 126 ? 29 : 24, QFont::DemiBold, Qt::AlignLeft | Qt::AlignVCenter, true);
-        if (s.played)
-            text(p, {left, 78, step - pad, 22}, notes[i], muted, 12);
-        p.fillRect((i + 1) * step, 23, 1, height() - 46, edge);
+        const bool shortBox = height() < 95;
+        text(p, {left, shortBox ? 8 : 11, step - pad, 21}, names[i], soft, 13);
+        text(p, {left, shortBox ? 26 : 30, step - pad - 2, 40}, s.played ? values[i] : "—",
+             i == 1 && s.wins ? gold : ink, step >= 126 && !shortBox ? 29 : 23, QFont::DemiBold,
+             Qt::AlignLeft | Qt::AlignVCenter, true);
+        if (s.played && !shortBox)
+            text(p, {left, 72, step - pad, 22}, notes[i], muted, 12);
+        p.fillRect((i + 1) * step, 18, 1, height() - 36, edge);
     }
-    const QRect chart(step * 5 + pad, 43, width() - step * 5 - pad * 2, 51);
+    const QRect chart(step * 5 + pad, 38, width() - step * 5 - pad * 2, height() - 55);
     m_bars.clear();
-    text(p, {chart.left(), 17, chart.width(), 20},
+    text(p, {chart.left(), 12, chart.width(), 20},
          m_recent.empty() ? QString("近期击杀") : QString("近 %1 场击杀").arg(m_recent.size()), soft, 12);
     if (m_recent.empty())
         return;
@@ -429,15 +563,19 @@ void Metrics::paintEvent(QPaintEvent *)
         const int x = chart.left() + qRound(i * pitch);
         const int w = chart.left() + qRound((i + 1) * pitch) - x;
         const auto color = i == m_hover         ? ink
-                           : m.id == m_selected ? gold
-                           : m.rank == 1        ? mint
-                                                : QColor("#637d97");
+                           : m.id == m_selected ? accent
+                           : m.rank == 1        ? gold
+                                                : QColor("#556ab7");
         p.setPen(Qt::NoPen);
-        p.setBrush(color);
-        p.drawRoundedRect(QRect(x, chart.bottom() - h, qMax(w - 3, 2), h), 2, 2);
+        QLinearGradient fill(0, chart.bottom() - h, 0, chart.bottom());
+        fill.setColorAt(0, color.lighter(119));
+        fill.setColorAt(1, color.darker(113));
+        p.setBrush(fill);
+        p.drawRoundedRect(QRect(x, chart.bottom() - h, qMax(w - 3, 2), h), qMin(3, w / 4),
+                          qMin(3, w / 4));
         m_bars.append({x, chart.top(), w, chart.height()});
     }
-    text(p, {chart.left() + 75, 17, chart.width() - 75, 20}, QString("最高 %1").arg(peak), muted, 11,
+    text(p, {chart.left() + 75, 12, chart.width() - 75, 20}, QString("最高 %1").arg(peak), muted, 11,
          QFont::Normal, Qt::AlignRight | Qt::AlignVCenter);
 }
 
@@ -480,9 +618,48 @@ void Metrics::mousePressEvent(QMouseEvent *event)
         }
 }
 
+namespace
+{
+constexpr int squadPitch = 37;
+constexpr int rosterOffset = 162;
+
+class PlayerLink final : public QPushButton
+{
+  public:
+    PlayerLink(QWidget *parent) : QPushButton(parent)
+    {
+        setObjectName("teammate");
+        setCursor(Qt::PointingHandCursor);
+        setFocusPolicy(Qt::StrongFocus);
+        setAutoDefault(false);
+        setFont(uiFont(14, QFont::DemiBold, true));
+        setStyleSheet("QPushButton { min-height: 0; border: 0; padding: 0; background: transparent; }");
+    }
+
+  protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const bool hot = underMouse() || hasFocus();
+        if (hot)
+            panelBox(p, rect(), QColor("#2b375d"), hasFocus() ? accent : QColor(Qt::transparent), 5);
+        auto f = font();
+        f.setUnderline(hot);
+        p.setFont(f);
+        const auto name = p.fontMetrics().elidedText(text(), Qt::ElideRight, width() - 24);
+        const auto color = isDown() ? soft : hot ? ink : accent;
+        p.setPen(color);
+        p.drawText(rect().adjusted(4, 0, -17, 0), Qt::AlignLeft | Qt::AlignVCenter, name);
+        const int x = qMin(width() - 15, 7 + p.fontMetrics().horizontalAdvance(name));
+        art::icon(art::Symbol::Jump, color, 14).paint(&p, x, height() / 2 - 7, 14, 14);
+    }
+};
+} // namespace
+
 Detail::Detail()
 {
-    setMinimumWidth(270);
+    setMinimumWidth(258);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::MinimumExpanding);
     setAccessibleName("单局详情和小队战绩");
 }
@@ -490,9 +667,54 @@ Detail::Detail()
 void Detail::setMatch(const Match &m)
 {
     m_match = m;
-    setMinimumHeight(m.id.isEmpty() ? 250 : 338 + int(m.teammates.size() + 1) * 35);
-    setAccessibleDescription(matchInfo(m) + "  " + formatRank(m.rank));
+    // Keep link widgets alive across selection changes, including a query triggered
+    // by one of the buttons while its clicked() signal is still being delivered.
+    const int count = int(m.teammates.size());
+    while (m_buttons.size() < count) {
+        const int at = int(m_buttons.size());
+        auto *link = new PlayerLink(this);
+        connect(link, &QPushButton::clicked, this, [this, at] {
+            if (at < m_match.teammates.size())
+                emit teammateRequested(m_match.teammates.at(at));
+        });
+        m_buttons.append(link);
+    }
+    for (int i = 0; i < m_buttons.size(); ++i) {
+        auto *link = m_buttons[i];
+        if (i >= count || !m.teammates[i].queryable()) {
+            link->hide();
+            link->setText({});
+            continue;
+        }
+        const auto &mate = m.teammates[i];
+        link->setText(mate.name);
+        link->setAccessibleName("查看 " + mate.name + " 的战绩");
+        link->setToolTip(link->accessibleName());
+        link->show();
+    }
+    setMinimumHeight(m.id.isEmpty() ? 190 : 310 + (count + 1) * squadPitch);
+    setAccessibleDescription(m.id.isEmpty() ? QString() : matchInfo(m) + "  " + formatRank(m.rank));
+    placeButtons();
     update();
+}
+
+int Detail::bannerHeight() const
+{
+    return qBound(116, height() - minimumHeight() + 116, qMin(210, width() * 3 / 5));
+}
+
+void Detail::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    placeButtons();
+}
+
+void Detail::placeButtons()
+{
+    for (int i = 0; i < m_buttons.size(); ++i) {
+        const int top = bannerHeight() + rosterOffset + (i + 1) * squadPitch;
+        m_buttons[i]->setGeometry(13, top - 2, width() - 140, 27);
+    }
 }
 
 void Detail::paintEvent(QPaintEvent *)
@@ -509,13 +731,13 @@ void Detail::paintEvent(QPaintEvent *)
         return;
     }
 
-    const int banner = qBound(120, height() - minimumHeight() + 120, 168);
+    const int banner = bannerHeight();
     const QRect picture(1, 1, w - 2, banner);
     art::landscape(p, picture, m.map, 9);
     QLinearGradient shade(0, 0, 0, banner);
-    shade.setColorAt(0, QColor(9, 14, 20, 125));
-    shade.setColorAt(.34, QColor(9, 14, 20, 5));
-    shade.setColorAt(1, QColor(8, 14, 20, 218));
+    shade.setColorAt(0, QColor(11, 17, 32, 142));
+    shade.setColorAt(.34, QColor(10, 15, 31, 0));
+    shade.setColorAt(1, QColor(9, 13, 28, 230));
     p.setPen(Qt::NoPen);
     p.setBrush(shade);
     p.drawRoundedRect(picture, 9, 9);
@@ -530,17 +752,17 @@ void Detail::paintEvent(QPaintEvent *)
          ink, 11, QFont::Normal, Qt::AlignRight | Qt::AlignVCenter);
 
     const auto &s = m.self;
-    const QStringList names{"击倒", "爆头击杀", "救援", "最远击杀", "生存时间", "伤害"};
+    const QStringList names{"击倒", "爆头击杀", "救援", "最远击杀", "生存时间", "助攻"};
     const QStringList values{QString::number(s.knocks),  QString::number(s.headshots),
                              QString::number(s.revives), QString::number(s.longest, 'f', 1) + " m",
-                             duration(s.survived),       QString::number(s.damage, 'f', 1)};
+                             duration(s.survived),       QString::number(s.assists)};
     for (int i = 0; i < 6; ++i) {
-        int x = pad + (i % 3) * (w - pad) / 3, y = banner + 14 + (i / 3) * 55;
+        int x = pad + (i % 3) * (w - pad) / 3, y = banner + 11 + (i / 3) * 52;
         text(p, {x, y, (w - pad) / 3, 19}, names[i], muted, 12);
         text(p, {x, y + 19, (w - pad) / 3, 25}, values[i], ink, 17, QFont::DemiBold,
              Qt::AlignLeft | Qt::AlignVCenter, true);
     }
-    const int y = banner + 132;
+    const int y = banner + 120;
     p.fillRect(pad, y, w - 2 * pad, 1, edge);
     text(p, {pad, y + 10, w - 2 * pad, 26}, "小队战绩", ink, 15, QFont::DemiBold);
     const auto align = Qt::AlignRight | Qt::AlignVCenter;
@@ -551,86 +773,35 @@ void Detail::paintEvent(QPaintEvent *)
     for (const auto &a : squad)
         peak = std::max(peak, a.damage);
     for (int i = 0; i < squad.size(); ++i) {
-        const int top = y + 42 + 35 * i;
+        const int top = banner + rosterOffset + squadPitch * i;
         const auto &a = squad.at(i);
         const QRect row(pad, top, w - 2 * pad, 23);
-        text(p, {pad, top, w - 150, 23}, a.name.isEmpty() ? "未知" : a.name, i == 0 ? gold : ink, 13,
-             i == 0 ? QFont::DemiBold : QFont::Normal, Qt::AlignLeft | Qt::AlignVCenter, true);
+        if (i == 0 || !a.queryable())
+            text(p, {pad, top, w - 143, 23}, a.name.isEmpty() ? "未知" : a.name, i == 0 ? ink : muted, 14,
+                 i == 0 ? QFont::DemiBold : QFont::Normal, Qt::AlignLeft | Qt::AlignVCenter, true);
         text(p, {w - 131, top, 38, 23}, QString::number(a.kills), ink, 14, QFont::DemiBold, align, true);
         text(p, {w - 87, top, 70, 23}, QString::number(a.damage, 'f', 1), ink, 14, QFont::Medium, align,
              true);
         p.fillRect(row.left(), row.bottom() + 2, row.width(), 2, edge);
         p.fillRect(row.left(), row.bottom() + 2, qRound(row.width() * qMax(a.damage, 0.) / peak), 2,
-                   i == 0 ? gold : QColor("#66839d"));
+                   i == 0 ? QColor("#91a4ff") : QColor("#576992"));
     }
-    text(p, {pad, height() - 31, w - pad * 2, 22}, "ID   " + m.id, muted, 11, QFont::Normal,
+    const int end = banner + rosterOffset + int(squad.size()) * squadPitch;
+    if (squad.size() > 1 && height() - end >= 72) {
+        int kills = 0;
+        double total = 0;
+        for (const auto &player : squad) {
+            kills += player.kills;
+            total += player.damage;
+        }
+        text(p, {pad, end + 3, w - 143, 23}, "小队合计", soft, 13, QFont::Medium);
+        text(p, {w - 131, end + 3, 38, 23}, QString::number(kills), ink, 14, QFont::DemiBold, align,
+             true);
+        text(p, {w - 98, end + 3, 81, 23}, QString::number(total, 'f', 1), ink, 14, QFont::DemiBold,
+             align, true);
+    }
+    text(p, {pad, height() - 31, w - pad * 2, 22}, "ID   " + m.id, muted, 12, QFont::Normal,
          Qt::AlignLeft | Qt::AlignVCenter, true);
-}
-
-KeyDialog::KeyDialog(const QByteArray &key, bool directConnection, QWidget *parent) : QDialog(parent)
-{
-    setWindowTitle("DropLog · 密钥设置");
-    setFixedWidth(496);
-    auto *box = new QVBoxLayout(this);
-    box->setContentsMargins(26, 23, 26, 22);
-    box->setSpacing(12);
-    box->addWidget(label("连接 PUBG API", 21, "#f1f4f8", QFont::DemiBold));
-    auto *note =
-        label("输入自己的开发者密钥即可按昵称同步战绩。密钥只保留在本次会话的内存中，关闭应用后清除。",
-              13, "#aab6c4");
-    note->setWordWrap(true);
-    box->addWidget(note);
-    m_key = new QLineEdit;
-    m_key->setObjectName("apiKey");
-    m_key->setAccessibleName("API Key");
-    m_key->setEchoMode(QLineEdit::Password);
-    m_key->setPlaceholderText("粘贴 API Key");
-    m_key->setMaxLength(4096);
-    m_key->setText(QString::fromUtf8(key));
-    m_key->setClearButtonEnabled(true);
-    m_key->setFixedHeight(42);
-    m_key->selectAll();
-    box->addWidget(m_key);
-    auto *getKey = new QPushButton("打开开发者平台申请密钥  ↗");
-    getKey->setObjectName("link");
-    getKey->setCursor(Qt::PointingHandCursor);
-    getKey->setAutoDefault(false);
-    connect(getKey, &QPushButton::clicked, this,
-            [] { QDesktopServices::openUrl(QUrl("https://developer.pubg.com/")); });
-    box->addWidget(getKey, 0, Qt::AlignLeft);
-    m_direct = new QCheckBox("直接连接官方 API（忽略系统代理）");
-    m_direct->setChecked(directConnection);
-    box->addWidget(m_direct);
-    auto *hint = label(
-        "本机也可通过 PUBG_API_KEY 环境变量提供密钥。清空输入并应用，可在本次运行中切换到离线浏览。", 12,
-        "#8f9eb1");
-    hint->setWordWrap(true);
-    box->addWidget(hint);
-    auto *buttons = new QHBoxLayout;
-    buttons->addStretch();
-    auto *cancel = new QPushButton("取消");
-    connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
-    auto *ok = new QPushButton("应用");
-    ok->setDefault(true);
-    ok->setObjectName("primary");
-    connect(ok, &QPushButton::clicked, this, &QDialog::accept);
-    buttons->addWidget(cancel);
-    buttons->addWidget(ok);
-    box->addSpacing(6);
-    box->addLayout(buttons);
-}
-
-QByteArray KeyDialog::value() const
-{
-    auto token = m_key->text().trimmed();
-    if (token.startsWith("Bearer ", Qt::CaseInsensitive))
-        token = token.mid(7).trimmed();
-    return token.toUtf8();
-}
-
-bool KeyDialog::direct() const
-{
-    return m_direct->isChecked();
 }
 
 } // namespace dl

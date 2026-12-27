@@ -28,12 +28,15 @@ Member member(const QJsonObject &s)
     return {
         s["name"].toString(),        s["kills"].toInt(),          s["assists"].toInt(),
         s["DBNOs"].toInt(),          s["headshotKills"].toInt(),  s["revives"].toInt(),
-        s["damageDealt"].toDouble(), s["longestKill"].toDouble(), qRound(s["timeSurvived"].toDouble())};
+        s["damageDealt"].toDouble(), s["longestKill"].toDouble(), qRound(s["timeSurvived"].toDouble()),
+        s["playerId"].toString(),    s["shardId"].toString()};
 }
 
 QJsonObject packMember(const Member &m)
 {
     return {{"name", m.name},
+            {"playerId", m.account},
+            {"shardId", m.platform},
             {"kills", m.kills},
             {"assists", m.assists},
             {"DBNOs", m.knocks},
@@ -100,6 +103,12 @@ bool acceptableName(const QString &name)
 {
     static const QRegularExpression bad("[\\p{Cc}\\p{Cf},]");
     return !name.trimmed().isEmpty() && name.size() <= 64 && !name.contains(bad);
+}
+
+bool Member::queryable() const
+{
+    // Old archives contain only names. Never turn a known bot into a player search.
+    return acceptableName(name) && !account.startsWith("ai.", Qt::CaseInsensitive);
 }
 
 int Match::squadSize() const
@@ -207,7 +216,9 @@ std::optional<Match> parseMatch(const QJsonObject &root, const QString &matchId,
         const auto o = item.toObject();
         const auto id = o["id"].toString();
         if (o["type"] == "participant") {
-            const auto stats = o["attributes"].toObject()["stats"].toObject();
+            const auto attributes = o["attributes"].toObject();
+            auto stats = attributes["stats"].toObject();
+            stats["shardId"] = attributes["shardId"].toString();
             participants.insert(id, stats);
             if (stats["playerId"].toString() == account)
                 selfId = id;
@@ -336,9 +347,9 @@ QList<Match> exampleMatches(const QDateTime &now)
             int n = i * 13 + j * 7;
             int kills = !j ? scores[i] : (n * 11 + i / 3) % 8;
             double damage = kills * 88.5 + (n * 113 + 138) % 185;
-            Member s{names[j],          kills, (n + 3) % 4, kills + (n % 3),
-                     kills / 3,         n % 3, damage,      kills ? 186.4 + (n % 97) : 0,
-                     1712 - m.rank * 42};
+            Member s{names[j],           kills, (n + 3) % 4, kills + (n % 3),
+                     kills / 3,          n % 3, damage,      kills ? 186.4 + (n % 97) : 0,
+                     1712 - m.rank * 42, {},    {}};
             if (j == 0)
                 m.self = s;
             else

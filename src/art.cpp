@@ -116,6 +116,49 @@ void drawGlyph(QPainter &p, Symbol glyph, QColor color)
         circle(12, 12, 9);
         line({{12, 6}, {12, 12}, {16, 14}});
         break;
+    case Symbol::Settings: {
+        QPolygonF teeth;
+        for (int i = 0; i < 8; ++i) {
+            for (int k : {-2, -1, 1, 2}) {
+                const double angle = (i + k * .12) * .785398;
+                const double radius = std::abs(k) == 2 ? 8.0 : 10.1;
+                teeth << QPointF(12 + radius * std::cos(angle), 12 + radius * std::sin(angle));
+            }
+        }
+        p.drawPolygon(teeth);
+        circle(12, 12, 3);
+        break;
+    }
+    case Symbol::Team:
+        circle(9, 8, 3);
+        p.drawArc(QRectF(2.5, 14, 13, 12), 0, 180 * 16);
+        p.drawArc(QRectF(12, 5, 6, 6), -80 * 16, 160 * 16);
+        p.drawArc(QRectF(9, 14, 12, 12), 0, 72 * 16);
+        break;
+    case Symbol::Minimize:
+        p.drawLine(5, 12, 19, 12);
+        break;
+    case Symbol::Maximize:
+        p.drawRoundedRect(QRectF(5, 5, 14, 14), 2, 2);
+        break;
+    case Symbol::Restore:
+        p.drawRoundedRect(QRectF(4, 8, 12, 12), 2, 2);
+        line({{8, 5}, {8, 4}, {20, 4}, {20, 16}, {19, 16}});
+        break;
+    case Symbol::Jump:
+        line({{6, 18}, {18, 6}});
+        line({{7, 6}, {18, 6}, {18, 17}});
+        break;
+    case Symbol::Reset:
+        p.drawArc(QRectF(4, 4, 16, 16), 144 * 16, -290 * 16);
+        line({{4, 3}, {4, 9}, {10, 9}});
+        break;
+    case Symbol::Chart:
+        line({{3, 4}, {3, 20}, {21, 20}});
+        p.drawLine(8, 11, 8, 16);
+        p.drawLine(13, 5, 13, 16);
+        p.drawLine(18, 8, 18, 16);
+        break;
     case Symbol::More:
         for (int x : {5, 12, 19})
             circle(x, 12, 1);
@@ -160,16 +203,18 @@ struct Theme {
 Theme palette(const QString &map)
 {
     if (map == "Desert_Main" || map == "Summerland_Main")
-        return {"#834940", "#ffc678", "#ae5843", "#421f31", false};
+        return {"#aa4854", "#ffcb73", "#ce602a", "#54263a", false};
     if (map == "DihorOtok_Main")
-        return {"#4372a3", "#e6f6ff", "#6484a6", "#192b4b", true};
+        return {"#235dab", "#c8f5ff", "#427fbd", "#10204b", true};
     if (map == "Tiger_Main" || map == "Chimera_Main")
-        return {"#875962", "#ffc479", "#b56145", "#3d2636", true};
-    if (map == "Savage_Main" || map == "Kiki_Main")
-        return {"#377d80", "#f3ed9a", "#408774", "#0d3c40", true};
+        return {"#664182", "#ffb375", "#c35768", "#382047", true};
+    if (map == "Kiki_Main")
+        return {"#21638e", "#8dd9e0", "#27828d", "#13263a", false};
+    if (map == "Savage_Main")
+        return {"#278f93", "#ffe77f", "#359873", "#083f36", true};
     if (map == "Neon_Main" || map == "Heaven_Main")
-        return {"#5d659b", "#ffb8ab", "#896398", "#272745", false};
-    return {"#47728b", "#ffdc91", "#517572", "#152f3a", true};
+        return {"#4c519c", "#ffa3bf", "#8e5cb6", "#292754", false};
+    return {"#536da0", "#ffbd76", "#c96c56", "#252a49", true};
 }
 
 QColor mix(QColor a, QColor b, double x)
@@ -226,12 +271,40 @@ void paintScene(QPainter &p, const QString &map, bool tiny)
         ridge << QPointF(410, 210);
         p.drawPolygon(ridge);
     }
+    const bool island =
+        map == "Baltic_Main" || map == "Erangel_Main" || map == "DihorOtok_Main" || map == "Savage_Main";
+    if (island) {
+        // A band of reflected sky and pine-covered shores in the foreground.
+        const int horizon = 117;
+        QLinearGradient water(0, horizon, 0, 200);
+        water.setColorAt(0, mix(t.glow, t.rock, .19));
+        water.setColorAt(.5, mix(t.rock, t.sky, .28));
+        water.setColorAt(1, t.pine);
+        p.fillRect(QRectF(0, horizon, 400, 85), water);
+        for (int i = 0; i < 155; ++i) {
+            const double y = noise() * 75;
+            const bool sunlit = i % 2 == 0;
+            const double x = sunlit ? sun.x() + (noise() - .5) * (28 + y) : noise() * 400;
+            p.setBrush(sunlit ? QColor(255, 238, 178, 146) : QColor(253, 233, 204, 63));
+            p.drawEllipse(QRectF(x - 8, horizon + y, 2 + noise() * 18, .45 + noise() * 1.25));
+        }
+        p.setBrush(mix(t.pine, t.rock, .34));
+        p.drawPolygon(QPolygonF{{0, 103}, {66, 105}, {132, 123}, {203, 129}, {0, 133}});
+        p.drawPolygon(QPolygonF{{400, 97}, {344, 110}, {309, 121}, {400, 124}});
+        p.setBrush(t.pine);
+        p.drawPolygon(QPolygonF{{0, 109}, {56, 139}, {185, 163}, {266, 209}, {0, 210}});
+        p.drawPolygon(QPolygonF{{400, 119}, {330, 153}, {287, 178}, {221, 208}, {400, 210}});
+    }
     p.setBrush(t.pine);
     if (t.trees) {
         for (int i = 0; i < 28; ++i) {
             double x = noise() * 411 - 5, h = 16 + noise() * 47;
+            if (island && x > 120 && x < 306)
+                continue;
             if (x > 100 && x < 305)
                 h *= .43;
+            if (island)
+                h += 33 * std::pow(std::abs(x - 202) / 210, 2);
             for (int j = 0; j < 5; ++j) {
                 double y = 207 - h + j * h * .14, w = h * (.09 + j * .027);
                 p.drawPolygon(QPolygonF{{x, y}, {x - w, y + h * .41}, {x + w, y + h * .41}});
@@ -278,7 +351,15 @@ QPixmap mark(int size)
     QPainter p(&pix);
     p.setRenderHint(QPainter::Antialiasing);
     p.scale(size / 32., size / 32.);
-    parachute(p, "#141a21", "#ffbc4b");
+    QLinearGradient blue(0, 0, 32, 32);
+    blue.setColorAt(0, "#728aff");
+    blue.setColorAt(1, "#3b4adf");
+    p.setPen(Qt::NoPen);
+    p.setBrush(blue);
+    p.drawRoundedRect(QRectF(0, 0, 32, 32), 8, 8);
+    p.translate(3.4, 3.2);
+    p.scale(.79, .79);
+    parachute(p, "#4d60ea", "#ffffff");
     return pix;
 }
 

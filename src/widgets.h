@@ -7,7 +7,8 @@
 #include <QDialog>
 #include <QLabel>
 #include <QLineEdit>
-#include <QCheckBox>
+#include <QListWidget>
+#include <QTableView>
 #include <QPushButton>
 #include <QStyledItemDelegate>
 #include <QWidget>
@@ -42,6 +43,24 @@ class SquadDelegate : public QStyledItemDelegate
     void paint(QPainter *, const QStyleOptionViewItem &, const QModelIndex &) const override;
 };
 
+class SquadList : public QListWidget
+{
+    Q_OBJECT
+  public:
+    SquadList();
+  signals:
+    void nameClicked(int row);
+
+  protected:
+    void mousePressEvent(QMouseEvent *) override;
+    void mouseReleaseEvent(QMouseEvent *) override;
+    void keyPressEvent(QKeyEvent *) override;
+
+  private:
+    bool onName(const QModelIndex &, QPoint pos) const;
+    QPersistentModelIndex m_pressed;
+};
+
 class HistoryModel : public QAbstractTableModel
 {
     Q_OBJECT
@@ -63,11 +82,33 @@ class HistoryModel : public QAbstractTableModel
     Qt::SortOrder m_order = Qt::DescendingOrder;
 };
 
+class HistoryView : public QTableView
+{
+    Q_OBJECT
+  public:
+    HistoryView();
+    int hoveredRow() const { return m_hover; }
+    void reset() override;
+
+  protected:
+    bool viewportEvent(QEvent *) override;
+    void scrollContentsBy(int dx, int dy) override;
+    void resizeEvent(QResizeEvent *) override;
+
+  private:
+    void refreshHover();
+    int m_hover = -1;
+    QPoint m_pointer{-1, -1};
+};
+
 class MatchDelegate : public QStyledItemDelegate
 {
   public:
-    using QStyledItemDelegate::QStyledItemDelegate;
+    explicit MatchDelegate(HistoryView *table) : QStyledItemDelegate(table), m_view(table) {}
     void paint(QPainter *, const QStyleOptionViewItem &, const QModelIndex &) const override;
+
+  private:
+    HistoryView *m_view;
 };
 
 class Metrics : public QWidget
@@ -96,26 +137,22 @@ class Metrics : public QWidget
 
 class Detail : public QWidget
 {
+    Q_OBJECT
   public:
     Detail();
     void setMatch(const Match &m);
+  signals:
+    void teammateRequested(dl::Member player);
 
   protected:
     void paintEvent(QPaintEvent *) override;
+    void resizeEvent(QResizeEvent *) override;
 
   private:
+    int bannerHeight() const;
+    void placeButtons();
+    QList<QPushButton *> m_buttons;
     Match m_match;
 };
 
-class KeyDialog : public QDialog
-{
-  public:
-    explicit KeyDialog(const QByteArray &key, bool direct, QWidget *parent);
-    QByteArray value() const;
-    bool direct() const;
-
-  private:
-    QLineEdit *m_key;
-    QCheckBox *m_direct;
-};
 } // namespace dl

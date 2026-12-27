@@ -23,7 +23,7 @@ QNetworkRequest makeRequest(const QUrl &url)
 {
     QNetworkRequest req(url);
     req.setRawHeader("Accept", "application/vnd.api+json");
-    req.setRawHeader("User-Agent", "DropLog/0.1 (Qt desktop match history)");
+    req.setRawHeader("User-Agent", "DropLog/" DROPLOG_VERSION " (Qt desktop match history)");
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     req.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
     req.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);

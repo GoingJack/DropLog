@@ -20,6 +20,8 @@ class CoreTests : public QObject
         QCOMPARE(game->self.survived, 1426);
         QCOMPARE(game->teammates.size(), 1);
         QCOMPARE(game->teammates.first().name, "Echo");
+        QCOMPARE(game->teammates.first().account, "account.mate");
+        QCOMPARE(game->teammates.first().platform, "steam");
         QCOMPARE(game->modeLabel(), "四排 FPP");
         QCOMPARE(game->mapLabel(), "泰戈");
         QCOMPARE(game->typeLabel(), "竞技");
@@ -27,6 +29,12 @@ class CoreTests : public QObject
         auto copy = Match::unpack(game->pack());
         QVERIFY(copy);
         QCOMPARE(copy->pack(), game->pack());
+        auto old =
+            Match::unpack(R"({"version":1,"played":1,"id":"legacy","self":{},"team":[{"name":"Echo"}]})");
+        QVERIFY(old && old->teammates.first().queryable());
+        QVERIFY(old->teammates.first().account.isEmpty());
+        old->teammates.first().account = "ai.example";
+        QVERIFY(!old->teammates.first().queryable());
         QVERIFY(!parseMatch(doc, "wrong", "account.sample"));
         QVERIFY(!parseMatch(doc, "demo-1", "account.unknown"));
         QVERIFY(!parseMatch({}, "demo-1", "account.sample"));

@@ -21,6 +21,8 @@ struct Member {
     int kills = 0, assists = 0, knocks = 0, headshots = 0, revives = 0;
     double damage = 0, longest = 0;
     int survived = 0;
+    QString account, platform;
+    bool queryable() const;
 };
 
 struct Match {

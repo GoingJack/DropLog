@@ -26,9 +26,17 @@ enum class Symbol {
     Trophy,
     Filter,
     Time,
+    Settings,
+    Team,
+    Minimize,
+    Maximize,
+    Restore,
+    Jump,
+    Reset,
+    Chart,
     More
 };
-QIcon icon(Symbol glyph, const QColor &ink = QColor("#b4bfce"), int size = 18);
+QIcon icon(Symbol glyph, const QColor &ink = QColor("#c1cce4"), int size = 18);
 QPixmap mark(int size);
 void landscape(QPainter &p, QRect rect, const QString &map, int radius = 6);
 } // namespace dl::art
